@@ -9,7 +9,7 @@ mlx-whisper
 kokoro-mlx
 # Fase 3 — Caramel-2 (instale com: bash scripts/setup_caramel.sh)
 pyloudnorm
-tokenizers
+tokenizers==0.22.2   # 1.0 removeu Tokenizer.encode(), usado pelo Caramel
 # Fase 4 — palavra de ativação
 openwakeword==0.6.0
 onnxruntime

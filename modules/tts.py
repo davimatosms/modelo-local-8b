@@ -79,25 +79,22 @@ class Speaker:
 
     def _caramel_chunks(self, text: str):
         import mlx.core as mx
+        has_internal = hasattr(self._tts, "_patches") and hasattr(self._tts, "vocoder")
         for group in sentence_groups(text):
-            started = False
-            try:
-                # Mesmo caminho do engine.stream(), mas com o tom configurado.
-                state, pending = {}, []
-                for patch in self._tts._patches(group, self.voice, 697, self.steps,
-                                                self.tone, "cosine125_180"):
-                    pending.append(patch)
-                    if len(pending) == 2:            # ~320 ms de áudio
-                        started = True
-                        yield self._tts.vocoder.decode(mx.concatenate(pending, axis=1), state)
-                        pending.clear()
-                if pending:
-                    yield self._tts.vocoder.decode(pending[0], state)
-            except (AttributeError, TypeError):
-                if started:
-                    raise
+            if not has_internal:
                 # Se a API interna mudar, usa o streaming público (sem tom).
                 yield from self._tts.stream(group, self.voice)
+                continue
+            # Mesmo caminho do engine.stream(), mas com o tom configurado.
+            state, pending = {}, []
+            for patch in self._tts._patches(group, self.voice, 697, self.steps,
+                                            self.tone, "cosine125_180"):
+                pending.append(patch)
+                if len(pending) == 2:            # ~320 ms de áudio
+                    yield self._tts.vocoder.decode(mx.concatenate(pending, axis=1), state)
+                    pending.clear()
+            if pending:
+                yield self._tts.vocoder.decode(pending[0], state)
 
     # ---------- Kokoro ----------
     def _kokoro_chunks(self, text: str):
@@ -110,8 +107,13 @@ class Speaker:
     def warmup(self) -> None:
         if self._tts is None:
             return
-        for _ in self._chunks("Hi."):
-            pass
+        try:
+            for _ in self._chunks("Hi."):
+                pass
+        except Exception as e:
+            print(f"[tts] {self.engine} falhou no teste ({type(e).__name__}: {e}); "
+                  "usando a voz do macOS.")
+            self.engine, self._tts = "say", None
 
     def _chunks(self, text: str):
         if self.engine == "caramel":

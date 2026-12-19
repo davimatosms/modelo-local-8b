@@ -11,7 +11,8 @@ fi
 
 # O requirements.txt do Caramel trava versões antigas (mlx, numpy, huggingface-hub)
 # que quebrariam o Whisper. O código só precisa destas duas além do que o Rio já tem:
-pip install pyloudnorm tokenizers
+# tokenizers 1.0 removeu Tokenizer.encode(), que o Caramel usa: trava a 0.22.2.
+pip install pyloudnorm "tokenizers==0.22.2"
 
 # Pesos do modelo (~2.4 GB)
 hf download naklecha/caramel-2 \
