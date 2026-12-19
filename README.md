@@ -13,9 +13,12 @@ Arquitetura completa em [`docs/arquitetura.md`](docs/arquitetura.md).
 
 ## Rodando a Fase 1
 
+Requer **Python 3.10+** (o `python3` do macOS é 3.9 e não serve para a biblioteca `mcp`).
+
 ```bash
+brew install python@3.12
 ollama pull qwen3:8b
-python3 -m venv .venv && source .venv/bin/activate
+python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python main.py
 ```
