@@ -8,7 +8,7 @@ Arquitetura completa em [`docs/arquitetura.md`](docs/arquitetura.md).
 - [x] **Fase 1 — Cérebro + MCP (texto no terminal)**
 - [x] Fase 2 — Ouvido (mlx-whisper, Enter para falar)
 - [x] Fase 3 — Boca (Kokoro-82M em MLX, voz PT-BR)
-- [ ] Fase 4 — Wake word (openWakeWord)
+- [x] Fase 4 — Palavra de ativação (openWakeWord, "Hey Jarvis")
 - [ ] Fase 5 — Memória / visão
 
 ## Rodando a Fase 1
@@ -51,6 +51,17 @@ Troque a voz em `config.yaml` → `tts.voice` (`pm_alex`, `pm_santa`, `pf_dora`)
 > usa o **Kokoro-82M** (MLX, vozes PT-BR, poucas centenas de MB). Se o Kokoro
 > falhar, o Jarvis cai automaticamente para a voz nativa do macOS (`say`).
 
+## Rodando a Fase 4 (sempre ouvindo)
+
+```bash
+pip install -r requirements.txt
+python -m modules.wakeword
+python main.py --sempre
+```
+
+Diga **"Hey Jarvis"**, espere o som de ativação e faça o pedido. Se ele ativar
+sozinho, aumente `wakeword.threshold` no `config.yaml`; se não ativar, diminua.
+
 ## Estrutura
 
 ```text
@@ -59,6 +70,7 @@ main.py                  # loop principal (texto ou --voz)
 modules/audio.py         # microfone + detecção de voz (VAD)
 modules/stt.py           # transcrição com mlx-whisper
 modules/tts.py           # voz com Kokoro (reserva: say do macOS)
+modules/wakeword.py      # palavra de ativação (openWakeWord)
 modules/llm_mcp.py       # cliente Ollama + MCP (ciclo de tool calling)
 mcp_servers/mac_utils.py # ferramentas locais do macOS
 docs/arquitetura.md      # documento de arquitetura

@@ -3,6 +3,7 @@
     python main.py          -> modo texto (Fase 1)
     python main.py --voz    -> modo voz: Enter para falar, ele responde falando
     python main.py --falar  -> modo texto, mas ele responde falando
+    python main.py --sempre -> sempre ouvindo: diga "Hey Jarvis" e o pedido
 """
 import argparse
 import asyncio
@@ -49,7 +50,7 @@ async def text_loop(brain: JarvisBrain, speaker=None):
         await reply(brain, text, speaker)
 
 
-async def voice_loop(brain: JarvisBrain, config: dict):
+async def voice_loop(brain: JarvisBrain, config: dict, always: bool = False):
     from modules.audio import chime, record_utterance
     from modules.stt import Transcriber
 
@@ -59,17 +60,30 @@ async def voice_loop(brain: JarvisBrain, config: dict):
     speaker = await asyncio.to_thread(load_speaker, config)
     audio_cfg = config.get("audio", {})
 
-    print("\nJarvis ouvindo. Aperte Enter e fale. Digite 'sair' + Enter para encerrar.\n")
+    wake = None
+    if always:
+        from modules.wakeword import WakeWordListener
+        print("Carregando a palavra de ativação...")
+        wake = await asyncio.to_thread(WakeWordListener, config["wakeword"])
+        print("\nJarvis em espera. Diga 'Hey Jarvis' e depois o pedido. Ctrl+C encerra.\n")
+    else:
+        print("\nJarvis ouvindo. Aperte Enter e fale. Digite 'sair' + Enter para encerrar.\n")
+
     while True:
         try:
-            cmd = (await asyncio.to_thread(input, "[Enter para falar] ")).strip()
+            if wake:
+                await asyncio.to_thread(wake.wait)
+                print("[ativado]")
+            else:
+                cmd = (await asyncio.to_thread(input, "[Enter para falar] ")).strip()
+                if cmd.lower() in {"sair", "exit", "quit"}:
+                    break
         except (EOFError, KeyboardInterrupt):
-            break
-        if cmd.lower() in {"sair", "exit", "quit"}:
             break
 
         chime("Tink")
-        audio = await asyncio.to_thread(record_utterance, **audio_cfg)
+        noise = wake.noise_floor if wake else None
+        audio = await asyncio.to_thread(record_utterance, **audio_cfg, noise_floor=noise)
         chime("Pop")
         if audio is None:
             print("(não ouvi nada)\n")
@@ -87,13 +101,17 @@ async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--voz", action="store_true", help="usar o microfone")
     parser.add_argument("--falar", action="store_true", help="responder com voz")
+    parser.add_argument("--sempre", action="store_true",
+                        help="sempre ouvindo: ativa com 'Hey Jarvis'")
     args = parser.parse_args()
 
     config = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
     brain = JarvisBrain(config)
     await brain.start()
     try:
-        if args.voz:
+        if args.sempre:
+            await voice_loop(brain, config, always=True)
+        elif args.voz:
             await voice_loop(brain, config)
         else:
             speaker = load_speaker(config) if args.falar else None

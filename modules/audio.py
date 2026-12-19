@@ -27,11 +27,14 @@ def segment_speech(
     calib_seconds: float = 0.3,
     min_threshold: float = 0.008,
     threshold_factor: float = 3.0,
+    noise_floor: Optional[float] = None,
     verbose: bool = False,
 ) -> Optional[np.ndarray]:
     """Recebe blocos de áudio e devolve só o trecho com fala (ou None).
 
     Separado da captura para poder ser testado sem microfone.
+    Se `noise_floor` for informado (medido pela palavra de ativação), pula a
+    calibração: assim funciona mesmo se você já estiver falando.
     """
     per_sec = 1000 // BLOCK_MS
     calib_n = max(1, int(calib_seconds * per_sec))
@@ -41,6 +44,8 @@ def segment_speech(
     start_n = 3                                  # ~90 ms de voz seguidos para começar
 
     noise, threshold = [], None
+    if noise_floor is not None:
+        threshold = max(noise_floor * threshold_factor, min_threshold)
     preroll = deque(maxlen=int(0.3 * per_sec))   # guarda 300 ms antes da fala
     voiced_run, silent_run = 0, 0
     recording, out = False, []

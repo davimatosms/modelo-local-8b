@@ -32,6 +32,11 @@ tts:
   model: mlx-community/Kokoro-82M-bf16
   say_voice: Luciana     # voz de reserva do macOS
 
+wakeword:
+  model: hey_jarvis      # modelo pronto do openWakeWord (em inglês: "Hey Jarvis")
+  threshold: 0.5         # aumente (0.6–0.7) se ativar sozinho; diminua se não ativar
+  vad_threshold: 0.5     # só ativa quando há voz humana (filtra barulhos)
+
 # Servidores MCP iniciados via stdio. Adicione o Google Calendar aqui depois.
 mcp_servers:
   mac_utils:

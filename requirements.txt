@@ -7,3 +7,6 @@ sounddevice
 mlx-whisper
 # Fase 3 — voz (Kokoro-82M em MLX, PT-BR)
 kokoro-mlx
+# Fase 4 — palavra de ativação
+openwakeword==0.6.0
+onnxruntime
