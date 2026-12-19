@@ -30,7 +30,8 @@ def normalize(word: str) -> str:
 
 
 # "Rio de Janeiro", "Rio Grande"... são lugares, não chamadas.
-NOT_A_CALL = ("de janeiro", "grande", "branco", "negro", "claro", "verde", "preto")
+NOT_A_CALL = ("de janeiro", "grande", "branco", "negro", "claro", "verde", "preto",
+              "olympics", "carnival")
 
 
 def split_wake(text: str, names: list[str], max_position: int = 3) -> Optional[str]:
@@ -150,7 +151,7 @@ if __name__ == "__main__":
         print("Carregando o Whisper...")
         stt.warmup()
     listener = make_listener(config, stt)
-    print("Chame o Rio (ex.: 'Rio, que horas são?'). Ctrl+C sai.")
+    print("Chame o Rio (ex.: 'Rio, what time is it?'). Ctrl+C sai.")
     try:
         while True:
             command = listener.wait()

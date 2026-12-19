@@ -3,7 +3,7 @@
     python main.py          -> modo texto (Fase 1)
     python main.py --voz    -> modo voz: Enter para falar, ele responde falando
     python main.py --falar  -> modo texto, mas ele responde falando
-    python main.py --sempre -> sempre ouvindo: "Rio, abre o Safari"
+    python main.py --sempre -> sempre ouvindo: "Rio, open Safari"
 """
 import argparse
 import asyncio
@@ -19,7 +19,7 @@ ROOT = Path(__file__).parent
 
 def load_speaker(config: dict):
     from modules.tts import Speaker
-    print("Carregando a voz (no primeiro uso o modelo é baixado)...")
+    print("Carregando a voz...")
     spk = Speaker(config["tts"])
     spk.warmup()
     return spk
@@ -64,7 +64,7 @@ async def voice_loop(brain: Brain, config: dict, always: bool = False):
     if always:
         from modules.wakeword import make_listener
         listener = await asyncio.to_thread(make_listener, config, stt)
-        print("\nRio em espera. Chame pelo nome (ex.: 'Rio, abre o Safari'). Ctrl+C encerra.\n")
+        print("\nRio em espera. Chame pelo nome (ex.: 'Rio, open Safari'). Ctrl+C encerra.\n")
     else:
         print("\nRio ouvindo. Aperte Enter e fale. Digite 'sair' + Enter para encerrar.\n")
 

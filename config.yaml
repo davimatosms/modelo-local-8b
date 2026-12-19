@@ -6,18 +6,18 @@ llm:
   max_tool_rounds: 5   # limite de chamadas de ferramenta encadeadas por pergunta
 
 system_prompt: >
-  Você é o Rio, um assistente pessoal local rodando num MacBook.
-  Responda em português do Brasil, de forma curta e natural, em uma a três
-  frases, porque suas respostas são faladas em voz alta. Não use markdown,
-  listas, emojis nem símbolos. Escreva números e horários do jeito que se fala.
-  Use as ferramentas disponíveis sempre que precisar de informação real do
-  computador; nunca invente resultados.
+  You are Rio, a personal assistant running locally on Davi's MacBook.
+  Always answer in English, in one to three short, natural sentences, because
+  your replies are spoken out loud. Sound like a friendly person, not a
+  manual. Do not use markdown, lists, emojis or symbols, and write numbers and
+  times the way people say them. Use the available tools whenever you need
+  real information from the computer; never make up results.
 
 stt:
   model: mlx-community/whisper-large-v3-turbo
-  language: pt
+  language: en
   # vocabulário que você usa muito: reduz erros de transcrição
-  initial_prompt: "Rio, Google Calendar, FigJam, Figma, MCP, Python, SQL, Safari."
+  initial_prompt: "Hey Rio. Google Calendar, FigJam, Figma, MCP, Python, SQL, Safari, Spotify, FaceTime."
 
 audio:
   silence_seconds: 1.0   # quanto silêncio encerra a gravação
@@ -26,16 +26,18 @@ audio:
   min_threshold: 0.008   # aumente se o ruído do ambiente disparar a gravação
 
 tts:
-  engine: kokoro         # kokoro (voz neural PT-BR) ou say (voz do macOS)
-  voice: pm_alex         # PT-BR: pm_alex, pm_santa (masculinas) ou pf_dora (feminina)
-  speed: 1.1
-  model: mlx-community/Kokoro-82M-bf16
-  say_voice: Luciana     # voz de reserva do macOS
+  engine: caramel        # caramel (inglês, muito humano) | kokoro (PT-BR, leve) | say
+  voice: caramel-2-male  # caramel-2-male ou caramel-2-female
+  tone: normal           # normal, thinking, happy, excited, serious, shout
+  steps: 7               # menos = mais rápido; mais = mais qualidade
+  caramel_dir: vendor/caramel-2
+  kokoro_voice: pm_alex  # usado só com engine: kokoro
+  say_voice: Samantha    # voz de reserva do macOS (inglês)
 
 wakeword:
-  engine: whisper        # whisper: ativa por nome em PT ("Rio, abre o Safari")
+  engine: whisper        # whisper: ativa pelo nome ("Rio, open Safari")
                          # openwakeword: modelo dedicado (precisa de um modelo treinado)
-  names: [rio, riu, ryo] # como o Whisper pode escrever o nome
+  names: [rio, reo, rhio, riyo, ryo]  # como o Whisper pode escrever o nome
   max_position: 3        # o nome precisa estar entre as 3 primeiras palavras
   # usado só com engine: openwakeword
   model: hey_jarvis      # ou o caminho de um .onnx treinado (ex.: models/hey_rio.onnx)

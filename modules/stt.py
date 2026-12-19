@@ -8,6 +8,8 @@ HALLUCINATIONS = {
     "legendas pela comunidade amara.org",
     "obrigado.", "obrigado por assistir.", "obrigada.",
     "tchau.", "...", "",
+    "thank you.", "thanks for watching!", "thanks for watching.", "you",
+    "bye.", "thank you for watching.",
 }
 
 
@@ -16,7 +18,7 @@ class Transcriber:
         import mlx_whisper  # import aqui: só carrega quando a voz é usada
         self._mlx_whisper = mlx_whisper
         self.model = cfg.get("model", "mlx-community/whisper-large-v3-turbo")
-        self.language = cfg.get("language", "pt")
+        self.language = cfg.get("language", "en")
         self.initial_prompt = cfg.get("initial_prompt")
 
     def warmup(self) -> None:

@@ -7,6 +7,9 @@ sounddevice
 mlx-whisper
 # Fase 3 — voz (Kokoro-82M em MLX, PT-BR)
 kokoro-mlx
+# Fase 3 — Caramel-2 (instale com: bash scripts/setup_caramel.sh)
+pyloudnorm
+tokenizers
 # Fase 4 — palavra de ativação
 openwakeword==0.6.0
 onnxruntime

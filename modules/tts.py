@@ -1,21 +1,31 @@
 """Síntese de voz (boca do Rio).
 
-Motores:
-  - kokoro: Kokoro-82M via MLX, voz neural em PT-BR (pf_dora, pm_alex, pm_santa).
-  - say:    voz nativa do macOS (ex.: Luciana). Zero RAM extra; usado como reserva.
+Motores (config.yaml -> tts.engine):
+  - caramel: Caramel-2 (1.1B, MLX). Voz muito humana, só em INGLÊS.
+             Vozes: caramel-2-male / caramel-2-female.
+             Tons: normal, thinking, happy, excited, serious, shout.
+  - kokoro:  Kokoro-82M (MLX). Leve, tem vozes PT-BR (pm_alex, pf_dora...).
+  - say:     voz nativa do macOS. Zero RAM extra; usada como reserva.
 
-A geração é feita frase a frase numa thread enquanto a anterior toca,
-para o Rio começar a falar rápido.
+O áudio é gerado numa thread enquanto toca num fluxo contínuo de saída,
+para o Rio começar a falar rápido e sem cortes entre os pedaços.
 """
 import queue
 import re
 import subprocess
+import sys
 import threading
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
 
 # Remove o que não deve ser lido em voz alta (markdown, emojis, URLs).
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]")
 _URL = re.compile(r"https?://\S+")
 _MD = re.compile(r"[*_#`>|]+")
+_SENTENCE = re.compile(r"(?<=[.!?])\s+")
 
 
 def clean_for_speech(text: str) -> str:
@@ -27,25 +37,86 @@ def clean_for_speech(text: str) -> str:
     return text.strip()
 
 
+def sentence_groups(text: str, max_sentences: int = 2) -> list[str]:
+    """O Caramel erra menos com 1–3 frases por vez: divide respostas longas."""
+    sentences = [s for s in _SENTENCE.split(text) if s.strip()]
+    return [" ".join(sentences[i:i + max_sentences])
+            for i in range(0, len(sentences), max_sentences)]
+
+
 class Speaker:
     def __init__(self, cfg: dict):
-        self.engine = cfg.get("engine", "kokoro")
-        self.voice = cfg.get("voice", "pf_dora")
-        self.speed = float(cfg.get("speed", 1.0))
-        self.say_voice = cfg.get("say_voice", "Luciana")
+        self.cfg = cfg
+        self.engine = cfg.get("engine", "caramel")
+        self.say_voice = cfg.get("say_voice", "Samantha")
         self._tts = None
-        if self.engine == "kokoro":
-            try:
+        try:
+            if self.engine == "caramel":
+                self._load_caramel()
+            elif self.engine == "kokoro":
                 from kokoro_mlx import KokoroTTS
                 self._tts = KokoroTTS.from_pretrained(
-                    cfg.get("model", "mlx-community/Kokoro-82M-bf16"))
-            except Exception as e:
-                print(f"[tts] Kokoro indisponível ({e}); usando a voz do macOS.")
-                self.engine = "say"
+                    cfg.get("kokoro_model", "mlx-community/Kokoro-82M-bf16"))
+        except Exception as e:
+            print(f"[tts] {self.engine} indisponível ({e}); usando a voz do macOS.")
+            self.engine = "say"
 
+    # ---------- Caramel-2 ----------
+    def _load_caramel(self):
+        caramel_dir = (ROOT / self.cfg.get("caramel_dir", "vendor/caramel-2")).resolve()
+        if not (caramel_dir / "caramel.py").exists():
+            raise FileNotFoundError(
+                f"Caramel-2 não encontrado em {caramel_dir}. Rode: bash scripts/setup_caramel.sh")
+        if str(caramel_dir) not in sys.path:
+            sys.path.insert(0, str(caramel_dir))
+        import caramel
+        self._caramel = caramel
+        self._tts = caramel.CaramelEngine(caramel_dir / "weights")
+        self.sample_rate = caramel.SAMPLE_RATE
+        self.voice = self.cfg.get("voice", "caramel-2-male")
+        self.tone = self.cfg.get("tone", "normal")
+        self.steps = int(self.cfg.get("steps", 7))
+
+    def _caramel_chunks(self, text: str):
+        import mlx.core as mx
+        for group in sentence_groups(text):
+            started = False
+            try:
+                # Mesmo caminho do engine.stream(), mas com o tom configurado.
+                state, pending = {}, []
+                for patch in self._tts._patches(group, self.voice, 697, self.steps,
+                                                self.tone, "cosine125_180"):
+                    pending.append(patch)
+                    if len(pending) == 2:            # ~320 ms de áudio
+                        started = True
+                        yield self._tts.vocoder.decode(mx.concatenate(pending, axis=1), state)
+                        pending.clear()
+                if pending:
+                    yield self._tts.vocoder.decode(pending[0], state)
+            except (AttributeError, TypeError):
+                if started:
+                    raise
+                # Se a API interna mudar, usa o streaming público (sem tom).
+                yield from self._tts.stream(group, self.voice)
+
+    # ---------- Kokoro ----------
+    def _kokoro_chunks(self, text: str):
+        self.sample_rate = 24000
+        yield from self._tts.generate_stream(
+            text, voice=self.cfg.get("kokoro_voice", "pm_alex"),
+            speed=float(self.cfg.get("speed", 1.0)), sample_rate=24000)
+
+    # ---------- comum ----------
     def warmup(self) -> None:
-        if self._tts is not None:
-            self._tts.generate("Oi.", voice=self.voice, speed=self.speed)
+        if self._tts is None:
+            return
+        for _ in self._chunks("Hi."):
+            pass
+
+    def _chunks(self, text: str):
+        if self.engine == "caramel":
+            return self._caramel_chunks(text)
+        return self._kokoro_chunks(text)
 
     def speak(self, text: str) -> None:
         text = clean_for_speech(text)
@@ -55,50 +126,50 @@ class Speaker:
             subprocess.run(["say", "-v", self.say_voice, text])
             return
         try:
-            self._speak_kokoro(text)
+            self._play_stream(text)
         except Exception as e:
-            print(f"[tts] erro no Kokoro ({e}); usando a voz do macOS.")
+            print(f"[tts] erro no {self.engine} ({e}); usando a voz do macOS.")
             subprocess.run(["say", "-v", self.say_voice, text])
 
-    def _speak_kokoro(self, text: str) -> None:
+    def _play_stream(self, text: str) -> None:
         import sounddevice as sd
 
-        q: "queue.Queue" = queue.Queue(maxsize=4)
-        sr = 24000
+        q: "queue.Queue" = queue.Queue(maxsize=8)
         error: list = []
 
         def produce():
             try:
-                for chunk in self._tts.generate_stream(
-                        text, voice=self.voice, speed=self.speed, sample_rate=sr):
-                    q.put(chunk)
-            except Exception as e:      # repassa o erro para a thread principal
+                for chunk in self._chunks(text):
+                    q.put(np.asarray(chunk, dtype=np.float32).reshape(-1, 1))
+            except Exception as e:          # repassa o erro para a thread principal
                 error.append(e)
             finally:
                 q.put(None)
 
         threading.Thread(target=produce, daemon=True).start()
-        while (chunk := q.get()) is not None:
-            sd.play(chunk, sr, blocking=True)
+        first = q.get()                     # espera o 1º pedaço para saber a taxa
+        if first is not None:
+            with sd.OutputStream(samplerate=self.sample_rate, channels=1,
+                                 dtype="float32") as out:
+                out.write(first)
+                while (chunk := q.get()) is not None:
+                    out.write(chunk)
         if error:
             raise error[0]
 
 
 if __name__ == "__main__":
-    # Teste isolado da Fase 3:  python -m modules.tts "texto opcional"
-    import sys
+    # Teste isolado:  python -m modules.tts "optional text"
     import time
-    from pathlib import Path
 
     import yaml
 
-    cfg = yaml.safe_load((Path(__file__).parent.parent / "config.yaml").read_text())
-    print("Carregando a voz (no primeiro uso o modelo é baixado)...")
+    cfg = yaml.safe_load((ROOT / "config.yaml").read_text())
+    print("Carregando a voz...")
     spk = Speaker(cfg["tts"])
     spk.warmup()
     frase = " ".join(sys.argv[1:]) or (
-        "Olá, Davi! Eu sou o Rio. Agora eu consigo ouvir e falar com você. "
-        "Como posso ajudar?")
+        "Hey Davi! I'm Rio. I can hear you and talk back now. What can I do for you?")
     t0 = time.time()
     spk.speak(frase)
     print(f"[{spk.engine}] {time.time()-t0:.1f}s para falar")

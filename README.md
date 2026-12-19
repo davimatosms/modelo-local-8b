@@ -7,7 +7,7 @@ Arquitetura completa em [`docs/arquitetura.md`](docs/arquitetura.md).
 
 - [x] **Fase 1 — Cérebro + MCP (texto no terminal)**
 - [x] Fase 2 — Ouvido (mlx-whisper, Enter para falar)
-- [x] Fase 3 — Boca (Kokoro-82M em MLX, voz PT-BR)
+- [x] Fase 3 — Boca (Caramel-2 em MLX, inglês)
 - [x] Fase 4 — Ativação pelo nome ("Rio, abre o Safari")
 - [ ] Fase 5 — Memória / visão
 
@@ -23,7 +23,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Exemplos: "Que dia é hoje?", "Como está minha bateria?", "Abre o Safari".
+Exemplos: "What day is it?", "How is my battery?", "Open Safari".
 
 ## Rodando a Fase 2 (voz)
 
@@ -36,20 +36,23 @@ python main.py --voz      # Jarvis completo: Enter, fala, ele responde
 Na primeira vez o macOS pede permissão de microfone para o Terminal, e o
 Whisper (~1.6 GB) é baixado.
 
-## Rodando a Fase 3 (voz do Jarvis)
+## Rodando a Fase 3 (voz do Rio)
+
+O Rio conversa em **inglês** com a voz do **Caramel-2** (muito humana, ~2.4 GB
+de pesos, até ~5.3 GB de RAM no pico).
 
 ```bash
-pip install -r requirements.txt
-python -m modules.tts            # testa só a voz
-python main.py --voz             # você fala, ele responde falando
+bash scripts/setup_caramel.sh
+python -m modules.tts
 ```
 
-Troque a voz em `config.yaml` → `tts.voice` (`pm_alex`, `pm_santa`, `pf_dora`).
+Em `config.yaml` → `tts`: `voice` (`caramel-2-male` / `caramel-2-female`) e
+`tone` (`normal`, `thinking`, `happy`, `excited`, `serious`, `shout`).
 
-> **Decisão:** o documento original previa o Caramel-2, mas ele só tem vozes em
-> inglês e chega a ~5.3 GB de RAM. Como o Jarvis conversa em português, a Fase 3
-> usa o **Kokoro-82M** (MLX, vozes PT-BR, poucas centenas de MB). Se o Kokoro
-> falhar, o Jarvis cai automaticamente para a voz nativa do macOS (`say`).
+> O script instala só `pyloudnorm` e `tokenizers`, e não o `requirements.txt` do
+> Caramel, porque ele trava versões antigas de `mlx`/`numpy` que quebrariam o
+> Whisper. O código do Caramel foi testado com as versões do Rio.
+> Alternativas em `tts.engine`: `kokoro` (PT-BR, leve) e `say` (macOS).
 
 ## Rodando a Fase 4 (sempre ouvindo)
 
@@ -58,11 +61,11 @@ python -m modules.wakeword
 python main.py --sempre
 ```
 
-Chame pelo nome, com o pedido junto ou separado: **"Rio, abre o Safari"** ou
-**"Rio"** → *tink* → "abre o Safari".
+Chame pelo nome, com o pedido junto ou separado: **"Rio, open Safari"** ou
+**"Rio"** → *tink* → "open Safari".
 
-Por padrão a ativação usa o Whisper (`wakeword.engine: whisper`), que entende o
-nome em português. A alternativa `openwakeword` gasta menos bateria, mas precisa
+Por padrão a ativação usa o Whisper (`wakeword.engine: whisper`), que reconhece o
+nome dentro da frase. A alternativa `openwakeword` gasta menos bateria, mas precisa
 de um modelo treinado para "Rio" (ainda não existe).
 
 ## Estrutura
@@ -72,7 +75,8 @@ config.yaml              # modelo, num_ctx, prompt do sistema, servidores MCP
 main.py                  # loop principal (texto ou --voz)
 modules/audio.py         # microfone + detecção de voz (VAD)
 modules/stt.py           # transcrição com mlx-whisper
-modules/tts.py           # voz com Kokoro (reserva: say do macOS)
+modules/tts.py           # voz: Caramel-2 (alternativas: Kokoro, say)
+scripts/setup_caramel.sh # instala o Caramel-2 em vendor/
 modules/wakeword.py      # palavra de ativação (openWakeWord)
 modules/llm_mcp.py       # cliente Ollama + MCP (ciclo de tool calling)
 mcp_servers/mac_utils.py # ferramentas locais do macOS
