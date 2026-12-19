@@ -6,7 +6,7 @@ Arquitetura completa em [`docs/arquitetura.md`](docs/arquitetura.md).
 ## Status
 
 - [x] **Fase 1 — Cérebro + MCP (texto no terminal)**
-- [ ] Fase 2 — Ouvido (mlx-whisper)
+- [x] Fase 2 — Ouvido (mlx-whisper, Enter para falar)
 - [ ] Fase 3 — Boca (Caramel-2)
 - [ ] Fase 4 — Wake word (openWakeWord)
 - [ ] Fase 5 — Memória / visão
@@ -25,11 +25,24 @@ python main.py
 
 Exemplos: "Que dia é hoje?", "Como está minha bateria?", "Abre o Safari".
 
+## Rodando a Fase 2 (voz)
+
+```bash
+pip install -r requirements.txt
+python -m modules.stt     # testa só o microfone + transcrição
+python main.py --voz      # Jarvis completo: Enter, fala, ele responde
+```
+
+Na primeira vez o macOS pede permissão de microfone para o Terminal, e o
+Whisper (~1.6 GB) é baixado.
+
 ## Estrutura
 
 ```text
 config.yaml              # modelo, num_ctx, prompt do sistema, servidores MCP
-main.py                  # loop de texto no terminal
+main.py                  # loop principal (texto ou --voz)
+modules/audio.py         # microfone + detecção de voz (VAD)
+modules/stt.py           # transcrição com mlx-whisper
 modules/llm_mcp.py       # cliente Ollama + MCP (ciclo de tool calling)
 mcp_servers/mac_utils.py # ferramentas locais do macOS
 docs/arquitetura.md      # documento de arquitetura

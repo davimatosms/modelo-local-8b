@@ -11,6 +11,18 @@ system_prompt: >
   serão faladas em voz alta no futuro). Use as ferramentas disponíveis sempre
   que precisar de informação real do computador; nunca invente resultados.
 
+stt:
+  model: mlx-community/whisper-large-v3-turbo
+  language: pt
+  # vocabulário que você usa muito: reduz erros de transcrição
+  initial_prompt: "Jarvis, Google Calendar, FigJam, Figma, MCP, Python, SQL, Safari."
+
+audio:
+  silence_seconds: 1.0   # quanto silêncio encerra a gravação
+  max_seconds: 15        # duração máxima de uma fala
+  wait_seconds: 6        # desiste se ninguém falar nesse tempo
+  min_threshold: 0.008   # aumente se o ruído do ambiente disparar a gravação
+
 # Servidores MCP iniciados via stdio. Adicione o Google Calendar aqui depois.
 mcp_servers:
   mac_utils:
