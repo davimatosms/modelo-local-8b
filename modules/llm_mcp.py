@@ -7,7 +7,7 @@ from mcp.client.stdio import stdio_client
 from ollama import AsyncClient
 
 
-class JarvisBrain:
+class Brain:
     def __init__(self, config: dict):
         self.cfg = config
         self.llm = AsyncClient()

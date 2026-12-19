@@ -1,4 +1,4 @@
-# Jarvis Local (qwen3:8b + MCP)
+# Rio — assistente local (qwen3:8b + MCP)
 
 Assistente local para MacBook Air M5 (16 GB): wake word → STT → LLM com ferramentas via MCP → TTS.
 Arquitetura completa em [`docs/arquitetura.md`](docs/arquitetura.md).
@@ -8,7 +8,7 @@ Arquitetura completa em [`docs/arquitetura.md`](docs/arquitetura.md).
 - [x] **Fase 1 — Cérebro + MCP (texto no terminal)**
 - [x] Fase 2 — Ouvido (mlx-whisper, Enter para falar)
 - [x] Fase 3 — Boca (Kokoro-82M em MLX, voz PT-BR)
-- [x] Fase 4 — Palavra de ativação (openWakeWord, "Hey Jarvis")
+- [x] Fase 4 — Ativação pelo nome ("Rio, abre o Safari")
 - [ ] Fase 5 — Memória / visão
 
 ## Rodando a Fase 1
@@ -54,13 +54,16 @@ Troque a voz em `config.yaml` → `tts.voice` (`pm_alex`, `pm_santa`, `pf_dora`)
 ## Rodando a Fase 4 (sempre ouvindo)
 
 ```bash
-pip install -r requirements.txt
 python -m modules.wakeword
 python main.py --sempre
 ```
 
-Diga **"Hey Jarvis"**, espere o som de ativação e faça o pedido. Se ele ativar
-sozinho, aumente `wakeword.threshold` no `config.yaml`; se não ativar, diminua.
+Chame pelo nome, com o pedido junto ou separado: **"Rio, abre o Safari"** ou
+**"Rio"** → *tink* → "abre o Safari".
+
+Por padrão a ativação usa o Whisper (`wakeword.engine: whisper`), que entende o
+nome em português. A alternativa `openwakeword` gasta menos bateria, mas precisa
+de um modelo treinado para "Rio" (ainda não existe).
 
 ## Estrutura
 

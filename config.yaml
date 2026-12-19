@@ -6,7 +6,7 @@ llm:
   max_tool_rounds: 5   # limite de chamadas de ferramenta encadeadas por pergunta
 
 system_prompt: >
-  Você é o Jarvis, um assistente pessoal local rodando num MacBook.
+  Você é o Rio, um assistente pessoal local rodando num MacBook.
   Responda em português do Brasil, de forma curta e natural, em uma a três
   frases, porque suas respostas são faladas em voz alta. Não use markdown,
   listas, emojis nem símbolos. Escreva números e horários do jeito que se fala.
@@ -17,7 +17,7 @@ stt:
   model: mlx-community/whisper-large-v3-turbo
   language: pt
   # vocabulário que você usa muito: reduz erros de transcrição
-  initial_prompt: "Jarvis, Google Calendar, FigJam, Figma, MCP, Python, SQL, Safari."
+  initial_prompt: "Rio, Google Calendar, FigJam, Figma, MCP, Python, SQL, Safari."
 
 audio:
   silence_seconds: 1.0   # quanto silêncio encerra a gravação
@@ -33,9 +33,14 @@ tts:
   say_voice: Luciana     # voz de reserva do macOS
 
 wakeword:
-  model: hey_jarvis      # modelo pronto do openWakeWord (em inglês: "Hey Jarvis")
-  threshold: 0.5         # aumente (0.6–0.7) se ativar sozinho; diminua se não ativar
-  vad_threshold: 0.5     # só ativa quando há voz humana (filtra barulhos)
+  engine: whisper        # whisper: ativa por nome em PT ("Rio, abre o Safari")
+                         # openwakeword: modelo dedicado (precisa de um modelo treinado)
+  names: [rio, riu, ryo] # como o Whisper pode escrever o nome
+  max_position: 3        # o nome precisa estar entre as 3 primeiras palavras
+  # usado só com engine: openwakeword
+  model: hey_jarvis      # ou o caminho de um .onnx treinado (ex.: models/hey_rio.onnx)
+  threshold: 0.5
+  vad_threshold: 0.5
 
 # Servidores MCP iniciados via stdio. Adicione o Google Calendar aqui depois.
 mcp_servers:

@@ -23,11 +23,12 @@ def segment_speech(
     blocks: Iterable[np.ndarray],
     silence_seconds: float = 1.0,
     max_seconds: float = 15.0,
-    wait_seconds: float = 6.0,
+    wait_seconds: Optional[float] = 6.0,
     calib_seconds: float = 0.3,
     min_threshold: float = 0.008,
     threshold_factor: float = 3.0,
     noise_floor: Optional[float] = None,
+    state: Optional[dict] = None,
     verbose: bool = False,
 ) -> Optional[np.ndarray]:
     """Recebe blocos de áudio e devolve só o trecho com fala (ou None).
@@ -35,12 +36,14 @@ def segment_speech(
     Separado da captura para poder ser testado sem microfone.
     Se `noise_floor` for informado (medido pela palavra de ativação), pula a
     calibração: assim funciona mesmo se você já estiver falando.
+    `wait_seconds=None` espera para sempre. Se `state` for um dict, recebe
+    o ruído medido em state['noise_floor'].
     """
     per_sec = 1000 // BLOCK_MS
     calib_n = max(1, int(calib_seconds * per_sec))
     silence_n = int(silence_seconds * per_sec)
     max_n = int(max_seconds * per_sec)
-    wait_n = int(wait_seconds * per_sec)
+    wait_n = None if wait_seconds is None else int(wait_seconds * per_sec)
     start_n = 3                                  # ~90 ms de voz seguidos para começar
 
     noise, threshold = [], None
@@ -56,7 +59,10 @@ def segment_speech(
         if threshold is None:
             noise.append(level)
             if len(noise) >= calib_n:
-                threshold = max(float(np.median(noise)) * threshold_factor, min_threshold)
+                noise_floor = float(np.median(noise))
+                threshold = max(noise_floor * threshold_factor, min_threshold)
+                if state is not None:
+                    state["noise_floor"] = noise_floor
                 if verbose:
                     print(f"  [vad] ruído={np.median(noise):.4f} limiar={threshold:.4f}")
             continue
@@ -71,7 +77,7 @@ def segment_speech(
                 silent_run = 0
                 if verbose:
                     print("  [vad] fala detectada")
-            elif i > wait_n:
+            elif wait_n is not None and i > wait_n:
                 return None                      # ninguém falou
             continue
 

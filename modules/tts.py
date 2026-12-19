@@ -1,11 +1,11 @@
-"""Síntese de voz (boca do Jarvis).
+"""Síntese de voz (boca do Rio).
 
 Motores:
   - kokoro: Kokoro-82M via MLX, voz neural em PT-BR (pf_dora, pm_alex, pm_santa).
   - say:    voz nativa do macOS (ex.: Luciana). Zero RAM extra; usado como reserva.
 
 A geração é feita frase a frase numa thread enquanto a anterior toca,
-para o Jarvis começar a falar rápido.
+para o Rio começar a falar rápido.
 """
 import queue
 import re
@@ -97,7 +97,7 @@ if __name__ == "__main__":
     spk = Speaker(cfg["tts"])
     spk.warmup()
     frase = " ".join(sys.argv[1:]) or (
-        "Olá, Davi! Eu sou o Jarvis. Agora eu consigo ouvir e falar com você. "
+        "Olá, Davi! Eu sou o Rio. Agora eu consigo ouvir e falar com você. "
         "Como posso ajudar?")
     t0 = time.time()
     spk.speak(frase)

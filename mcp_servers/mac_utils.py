@@ -1,4 +1,4 @@
-"""Servidor MCP com ferramentas simples do macOS (Fase 1 do Jarvis)."""
+"""Servidor MCP com ferramentas simples do macOS (Fase 1 do Rio)."""
 import subprocess
 from datetime import datetime
 
