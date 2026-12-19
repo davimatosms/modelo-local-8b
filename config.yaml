@@ -7,9 +7,11 @@ llm:
 
 system_prompt: >
   Você é o Jarvis, um assistente pessoal local rodando num MacBook.
-  Responda em português do Brasil, de forma curta e direta (suas respostas
-  serão faladas em voz alta no futuro). Use as ferramentas disponíveis sempre
-  que precisar de informação real do computador; nunca invente resultados.
+  Responda em português do Brasil, de forma curta e natural, em uma a três
+  frases, porque suas respostas são faladas em voz alta. Não use markdown,
+  listas, emojis nem símbolos. Escreva números e horários do jeito que se fala.
+  Use as ferramentas disponíveis sempre que precisar de informação real do
+  computador; nunca invente resultados.
 
 stt:
   model: mlx-community/whisper-large-v3-turbo
@@ -22,6 +24,13 @@ audio:
   max_seconds: 15        # duração máxima de uma fala
   wait_seconds: 6        # desiste se ninguém falar nesse tempo
   min_threshold: 0.008   # aumente se o ruído do ambiente disparar a gravação
+
+tts:
+  engine: kokoro         # kokoro (voz neural PT-BR) ou say (voz do macOS)
+  voice: pm_alex         # PT-BR: pm_alex, pm_santa (masculinas) ou pf_dora (feminina)
+  speed: 1.1
+  model: mlx-community/Kokoro-82M-bf16
+  say_voice: Luciana     # voz de reserva do macOS
 
 # Servidores MCP iniciados via stdio. Adicione o Google Calendar aqui depois.
 mcp_servers:

@@ -1,7 +1,8 @@
 """Jarvis local.
 
     python main.py          -> modo texto (Fase 1)
-    python main.py --voz    -> modo voz: Enter para falar (Fase 2)
+    python main.py --voz    -> modo voz: Enter para falar, ele responde falando
+    python main.py --falar  -> modo texto, mas ele responde falando
 """
 import argparse
 import asyncio
@@ -15,7 +16,22 @@ from modules.llm_mcp import JarvisBrain
 ROOT = Path(__file__).parent
 
 
-async def text_loop(brain: JarvisBrain):
+def load_speaker(config: dict):
+    from modules.tts import Speaker
+    print("Carregando a voz (no primeiro uso o modelo é baixado)...")
+    spk = Speaker(config["tts"])
+    spk.warmup()
+    return spk
+
+
+async def reply(brain: JarvisBrain, text: str, speaker=None):
+    answer = await brain.ask(text)
+    print(f"Jarvis: {answer}\n")
+    if speaker:
+        await asyncio.to_thread(speaker.speak, answer)
+
+
+async def text_loop(brain: JarvisBrain, speaker=None):
     print("\nJarvis pronto. Digite sua mensagem ('/reset' limpa, 'sair' encerra).\n")
     while True:
         try:
@@ -30,7 +46,7 @@ async def text_loop(brain: JarvisBrain):
             brain.reset()
             print("(conversa limpa)\n")
             continue
-        print(f"Jarvis: {await brain.ask(text)}\n")
+        await reply(brain, text, speaker)
 
 
 async def voice_loop(brain: JarvisBrain, config: dict):
@@ -40,6 +56,7 @@ async def voice_loop(brain: JarvisBrain, config: dict):
     stt = Transcriber(config["stt"])
     print("Carregando o Whisper (no primeiro uso ele é baixado, ~1.6 GB)...")
     await asyncio.to_thread(stt.warmup)
+    speaker = await asyncio.to_thread(load_speaker, config)
     audio_cfg = config.get("audio", {})
 
     print("\nJarvis ouvindo. Aperte Enter e fale. Digite 'sair' + Enter para encerrar.\n")
@@ -63,12 +80,13 @@ async def voice_loop(brain: JarvisBrain, config: dict):
             print("(não entendi)\n")
             continue
         print(f"Você: {text}")
-        print(f"Jarvis: {await brain.ask(text)}\n")
+        await reply(brain, text, speaker)
 
 
 async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--voz", action="store_true", help="usar o microfone")
+    parser.add_argument("--falar", action="store_true", help="responder com voz")
     args = parser.parse_args()
 
     config = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
@@ -78,7 +96,8 @@ async def main():
         if args.voz:
             await voice_loop(brain, config)
         else:
-            await text_loop(brain)
+            speaker = load_speaker(config) if args.falar else None
+            await text_loop(brain, speaker)
     finally:
         await brain.close()
 
