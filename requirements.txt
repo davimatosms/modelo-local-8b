@@ -1,0 +1,3 @@
+ollama>=0.5
+mcp>=1.9,<2   # v2 renomeou FastMCP; este código usa a API v1
+pyyaml>=6.0

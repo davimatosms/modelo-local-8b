@@ -1,0 +1,18 @@
+llm:
+  model: qwen3:8b
+  num_ctx: 4096        # mantém o KV cache controlado nos 16 GB
+  think: false         # desliga o "modo raciocínio" do Qwen3 (mais rápido p/ voz)
+  keep_alive: 10m      # quanto tempo o modelo fica quente na RAM
+  max_tool_rounds: 5   # limite de chamadas de ferramenta encadeadas por pergunta
+
+system_prompt: >
+  Você é o Jarvis, um assistente pessoal local rodando num MacBook.
+  Responda em português do Brasil, de forma curta e direta (suas respostas
+  serão faladas em voz alta no futuro). Use as ferramentas disponíveis sempre
+  que precisar de informação real do computador; nunca invente resultados.
+
+# Servidores MCP iniciados via stdio. Adicione o Google Calendar aqui depois.
+mcp_servers:
+  mac_utils:
+    command: python
+    args: ["mcp_servers/mac_utils.py"]
