@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rio</title>
+<style>
+  :root {
+    --c1: #5eead4; --c2: #0ea5e9; --c3: #0b3b6e;
+    --glow: rgba(45, 212, 191, .45);
+    --level: 0;
+  }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: transparent;
+    font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+  body[data-state="listening"] { --c1: #a5f3fc; --c2: #22d3ee; --c3: #0e4f7a; --glow: rgba(34, 211, 238, .7); }
+  body[data-state="thinking"]  { --c1: #c4b5fd; --c2: #6366f1; --c3: #2e1b6e; --glow: rgba(129, 140, 248, .55); }
+  body[data-state="speaking"]  { --c1: #6ee7b7; --c2: #14b8a6; --c3: #0b4f5c; --glow: rgba(20, 184, 166, .7); }
+  body[data-state="muted"], body[data-state="offline"] {
+    --c1: #cbd5e1; --c2: #64748b; --c3: #1e293b; --glow: rgba(100, 116, 139, .25);
+  }
+  body[data-state="starting"] { --c1: #bae6fd; --c2: #38bdf8; --c3: #12355b; --glow: rgba(56, 189, 248, .3); }
+
+  /* Alça para arrastar a janela (aparece ao passar o mouse) */
+  #drag {
+    position: absolute; top: 0; left: 0; right: 0; height: 26px;
+    display: flex; justify-content: center; align-items: center;
+    cursor: grab; opacity: 0; transition: opacity .2s;
+  }
+  body:hover #drag { opacity: 1; }
+  #drag span { width: 38px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.55); }
+
+  #stage {
+    position: absolute; top: 26px; left: 0; right: 0; height: 170px;
+    display: flex; justify-content: center; align-items: center;
+  }
+
+  #rio {
+    position: relative; width: 132px; height: 132px; border-radius: 50%;
+    cursor: pointer;
+    background:
+      radial-gradient(circle at 34% 28%, rgba(255,255,255,.85) 0 7%, transparent 18%),
+      radial-gradient(circle at 50% 40%, var(--c1), var(--c2) 55%, var(--c3) 100%);
+    box-shadow:
+      0 0 calc(18px + var(--level) * 40px) var(--glow),
+      inset 0 -10px 24px rgba(0,0,0,.25);
+    transform: scale(calc(1 + var(--level) * .07));
+    transition: background .5s, box-shadow .15s, filter .5s;
+    animation: breathe 4.5s ease-in-out infinite;
+  }
+  body[data-state="muted"] #rio, body[data-state="offline"] #rio { filter: saturate(.3); animation-duration: 8s; }
+  @keyframes breathe {
+    0%, 100% { translate: 0 0; }
+    50%      { translate: 0 -4px; }
+  }
+
+  /* Olhos */
+  .eye {
+    position: absolute; top: 44px; width: 15px; height: 22px; border-radius: 8px;
+    background: #fff; box-shadow: 0 0 6px rgba(255,255,255,.7);
+    transition: transform .35s ease, height .12s ease, top .12s ease;
+  }
+  #eyeL { left: 38px; } #eyeR { right: 38px; }
+  .eye::after {                    /* pupila */
+    content: ""; position: absolute; left: 4px; top: 7px; width: 7px; height: 9px;
+    border-radius: 4px; background: var(--c3); transition: transform .35s ease;
+  }
+  body.blink .eye { height: 3px; top: 54px; }
+  body[data-state="listening"] .eye { transform: scale(1.18); }
+  body[data-state="thinking"] .eye::after { transform: translate(2px, -5px); }
+  body[data-state="muted"] .eye, body[data-state="offline"] .eye { height: 3px; top: 54px; }
+
+  /* Boca */
+  #mouth {
+    position: absolute; left: 50%; top: 84px; width: 26px;
+    height: calc(4px + var(--level) * 22px);
+    translate: -50% 0; border-radius: 0 0 14px 14px;
+    background: rgba(5, 30, 50, .75);
+    transition: height .06s linear, width .2s, border-radius .2s;
+  }
+  body[data-state="idle"] #mouth, body[data-state="starting"] #mouth {
+    height: 6px; width: 22px; border-radius: 0 0 12px 12px; background: transparent;
+    border-bottom: 3px solid rgba(5, 30, 50, .7);
+  }
+  body[data-state="thinking"] #mouth { width: 12px; height: 4px; border-radius: 4px; translate: -10% 0; }
+  body[data-state="muted"] #mouth, body[data-state="offline"] #mouth { width: 16px; height: 3px; border-radius: 2px; }
+
+  /* Ondas ao ouvir */
+  .ring {
+    position: absolute; width: 132px; height: 132px; border-radius: 50%;
+    border: 2px solid var(--c2); opacity: 0; pointer-events: none;
+  }
+  body[data-state="listening"] .ring { animation: ripple 1.6s ease-out infinite; }
+  body[data-state="listening"] .ring:nth-child(2) { animation-delay: .8s; }
+  @keyframes ripple {
+    from { transform: scale(1); opacity: .7; }
+    to   { transform: scale(1.45); opacity: 0; }
+  }
+
+  /* Pontinhos ao pensar */
+  #dots { position: absolute; top: 6px; right: 40px; display: none; gap: 5px; }
+  body[data-state="thinking"] #dots, body[data-state="starting"] #dots { display: flex; }
+  #dots i {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--c1);
+    animation: hop 1.1s ease-in-out infinite;
+  }
+  #dots i:nth-child(2) { animation-delay: .15s; } #dots i:nth-child(3) { animation-delay: .3s; }
+  @keyframes hop { 0%, 100% { transform: translateY(0); opacity: .4; } 40% { transform: translateY(-7px); opacity: 1; } }
+
+  /* Selo de mudo */
+  #badge {
+    position: absolute; right: 44px; bottom: 22px; display: none;
+    padding: 2px 7px; border-radius: 9px; font-size: 10px; font-weight: 600;
+    color: #fff; background: #ef4444; letter-spacing: .3px;
+  }
+  body[data-state="muted"] #badge { display: block; }
+
+  /* Legenda com a última fala */
+  #caption {
+    position: absolute; left: 10px; right: 10px; top: 198px;
+    padding: 7px 10px; border-radius: 12px;
+    background: rgba(15, 23, 42, .78); color: #f1f5f9;
+    font-size: 11.5px; line-height: 1.35; text-align: center;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    opacity: 0; transform: translateY(-4px); transition: opacity .35s, transform .35s;
+  }
+  #caption.show { opacity: 1; transform: none; }
+  #caption.user { background: rgba(14, 116, 144, .8); }
+</style>
+</head>
+<body data-state="offline">
+  <div id="drag" class="pywebview-drag-region" title="Drag"><span></span></div>
+
+  <div id="stage">
+    <div class="ring"></div><div class="ring"></div>
+    <div id="rio" title="Click: talk / stop · Right-click: mute">
+      <div id="dots"><i></i><i></i><i></i></div>
+      <div class="eye" id="eyeL"></div><div class="eye" id="eyeR"></div>
+      <div id="mouth"></div>
+      <div id="badge">MUTED</div>
+    </div>
+  </div>
+
+  <div id="caption"></div>
+
+<script>
+  const body = document.body;
+  const caption = document.getElementById("caption");
+  let target = 0, level = 0, captionTimer = null, muted = false, state = "offline";
+
+  function setState(s, isMuted) {
+    if (typeof isMuted === "boolean") muted = isMuted;
+    state = s;
+    body.dataset.state = muted ? "muted" : s;
+    if (s !== "speaking" && s !== "listening") target = 0;
+  }
+
+  function showCaption(text, role) {
+    caption.textContent = text;
+    caption.classList.toggle("user", role === "user");
+    caption.classList.add("show");
+    clearTimeout(captionTimer);
+    captionTimer = setTimeout(() => caption.classList.remove("show"),
+                              Math.min(12000, 3000 + text.length * 70));
+  }
+
+  function connect() {
+    const es = new EventSource("/events");
+    es.onmessage = (msg) => {
+      const ev = JSON.parse(msg.data);
+      if (ev.type === "snapshot") setState(ev.state, ev.muted);
+      else if (ev.type === "state") setState(ev.state, ev.muted);
+      else if (ev.type === "level") target = ev.value;
+      else if (ev.type === "transcript") showCaption(ev.text, ev.role);
+    };
+    es.onerror = () => setState("offline");   // o EventSource reconecta sozinho
+  }
+  connect();
+
+  // Volume suavizado -> tamanho da boca, brilho e "pulso" da esfera
+  function frame() {
+    level += (target - level) * 0.35;
+    target *= 0.92;
+    body.style.setProperty("--level", (state === "speaking" || state === "listening")
+                                      ? level.toFixed(3) : "0");
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // Piscar de vez em quando
+  (function blinkLoop() {
+    setTimeout(() => {
+      body.classList.add("blink");
+      setTimeout(() => body.classList.remove("blink"), 140);
+      blinkLoop();
+    }, 2500 + Math.random() * 3500);
+  })();
+
+  function send(action) {
+    fetch("/control", { method: "POST", headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action }) }).catch(() => {});
+  }
+  document.getElementById("rio").addEventListener("click", () => send("talk"));
+  document.getElementById("rio").addEventListener("contextmenu", (e) => {
+    e.preventDefault(); send("toggle_mute");
+  });
+</script>
+</body>
+</html>

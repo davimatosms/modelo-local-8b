@@ -13,3 +13,8 @@ tokenizers==0.22.2   # 1.0 removeu Tokenizer.encode(), usado pelo Caramel
 # Fase 4 — palavra de ativação
 openwakeword==0.6.0
 onnxruntime
+# Interface — avatar, barra de menus e servidor local
+starlette
+uvicorn
+pywebview
+rumps

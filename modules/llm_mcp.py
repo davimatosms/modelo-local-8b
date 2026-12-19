@@ -36,6 +36,23 @@ class Brain:
                 })
             print(f"[MCP] {name}: {[t.name for t in listed.tools]}")
 
+    async def wait_for_ollama(self, timeout: float = 120) -> None:
+        """Ao iniciar junto com o Mac, o Ollama pode ainda estar subindo."""
+        import asyncio
+        import time
+        deadline = time.time() + timeout
+        while True:
+            try:
+                await self.llm.list()
+                return
+            except Exception as e:
+                if time.time() > deadline:
+                    raise RuntimeError(
+                        "Ollama não respondeu. Abra o app Ollama ou rode "
+                        "'brew services start ollama'.") from e
+                print("[ollama] aguardando o Ollama iniciar...")
+                await asyncio.sleep(3)
+
     async def close(self):
         await self.stack.aclose()
 

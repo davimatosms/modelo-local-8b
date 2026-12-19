@@ -44,6 +44,12 @@ wakeword:
   threshold: 0.5
   vad_threshold: 0.5
 
+ui:
+  port: 8765               # servidor local do avatar/barra de menus (só 127.0.0.1)
+  avatar: true             # mostrar o avatar flutuante ao iniciar
+  barge_in: true           # interromper falando por cima: "Rio, stop" / "Rio, <outro pedido>"
+  barge_in_threshold: 0.02 # volume mínimo para considerar que você falou por cima
+
 # Servidores MCP iniciados via stdio. Adicione o Google Calendar aqui depois.
 mcp_servers:
   mac_utils:

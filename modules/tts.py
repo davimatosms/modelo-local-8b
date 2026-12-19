@@ -19,6 +19,8 @@ from pathlib import Path
 
 import numpy as np
 
+from modules.mlx_lock import MLX_LOCK
+
 ROOT = Path(__file__).resolve().parent.parent
 
 # Remove o que não deve ser lido em voz alta (markdown, emojis, URLs).
@@ -50,6 +52,10 @@ class Speaker:
         self.engine = cfg.get("engine", "caramel")
         self.say_voice = cfg.get("say_voice", "Samantha")
         self._tts = None
+        self._stop = threading.Event()
+        self._say_proc = None
+        self.level = 0.0                      # volume atual da fala (para o avatar)
+        self.sample_rate = 48000
         try:
             if self.engine == "caramel":
                 self._load_caramel()
@@ -81,33 +87,41 @@ class Speaker:
         import mlx.core as mx
         has_internal = hasattr(self._tts, "_patches") and hasattr(self._tts, "vocoder")
         for group in sentence_groups(text):
+            if self._stop.is_set():
+                return
             if not has_internal:
                 # Se a API interna mudar, usa o streaming público (sem tom).
-                yield from self._tts.stream(group, self.voice)
+                yield from _locked(self._tts.stream(group, self.voice), self._stop)
                 continue
             # Mesmo caminho do engine.stream(), mas com o tom configurado.
             state, pending = {}, []
-            for patch in self._tts._patches(group, self.voice, 697, self.steps,
-                                            self.tone, "cosine125_180"):
+            patches = self._tts._patches(group, self.voice, 697, self.steps,
+                                         self.tone, "cosine125_180")
+            for patch in _locked(patches, self._stop):
                 pending.append(patch)
                 if len(pending) == 2:            # ~320 ms de áudio
-                    yield self._tts.vocoder.decode(mx.concatenate(pending, axis=1), state)
+                    with MLX_LOCK:
+                        audio = self._tts.vocoder.decode(mx.concatenate(pending, axis=1), state)
                     pending.clear()
-            if pending:
-                yield self._tts.vocoder.decode(pending[0], state)
+                    yield audio
+            if pending and not self._stop.is_set():
+                with MLX_LOCK:
+                    audio = self._tts.vocoder.decode(pending[0], state)
+                yield audio
 
     # ---------- Kokoro ----------
     def _kokoro_chunks(self, text: str):
         self.sample_rate = 24000
-        yield from self._tts.generate_stream(
+        yield from _locked(self._tts.generate_stream(
             text, voice=self.cfg.get("kokoro_voice", "pm_alex"),
-            speed=float(self.cfg.get("speed", 1.0)), sample_rate=24000)
+            speed=float(self.cfg.get("speed", 1.0)), sample_rate=24000), self._stop)
 
     # ---------- comum ----------
     def warmup(self) -> None:
         if self._tts is None:
             return
         try:
+            self._stop.clear()
             for _ in self._chunks("Hi."):
                 pass
         except Exception as e:
@@ -120,44 +134,111 @@ class Speaker:
             return self._caramel_chunks(text)
         return self._kokoro_chunks(text)
 
-    def speak(self, text: str) -> None:
+    def stop(self) -> None:
+        """Interrompe a fala atual (pode ser chamado de qualquer thread)."""
+        self._stop.set()
+        if self._say_proc is not None and self._say_proc.poll() is None:
+            self._say_proc.terminate()
+
+    def speak(self, text: str) -> bool:
+        """Fala o texto. Retorna True se foi interrompido."""
+        self._stop.clear()
         text = clean_for_speech(text)
         if not text:
-            return
-        if self.engine == "say":
-            subprocess.run(["say", "-v", self.say_voice, text])
-            return
+            return False
         try:
-            self._play_stream(text)
-        except Exception as e:
-            print(f"[tts] erro no {self.engine} ({e}); usando a voz do macOS.")
-            subprocess.run(["say", "-v", self.say_voice, text])
+            if self.engine == "say":
+                self._speak_say(text)
+            else:
+                try:
+                    self._play_stream(text)
+                except Exception as e:
+                    print(f"[tts] erro no {self.engine} ({e}); usando a voz do macOS.")
+                    self._speak_say(text)
+        finally:
+            self.level = 0.0
+        return self._stop.is_set()
+
+    def _speak_say(self, text: str) -> None:
+        self._say_proc = subprocess.Popen(["say", "-v", self.say_voice, text])
+        while self._say_proc.poll() is None:
+            self.level = 0.3                    # sem nível real: boca média
+            if self._stop.wait(0.05):
+                self._say_proc.terminate()
+                break
+        self._say_proc = None
 
     def _play_stream(self, text: str) -> None:
         import sounddevice as sd
 
-        q: "queue.Queue" = queue.Queue(maxsize=8)
+        q: "queue.Queue" = queue.Queue(maxsize=12)
         error: list = []
+        stop = self._stop
+
+        def put(item):
+            while True:
+                try:
+                    q.put(item, timeout=0.1)
+                    return
+                except queue.Full:
+                    if stop.is_set():           # ninguém mais vai ler: abre espaço
+                        try:
+                            q.get_nowait()
+                        except queue.Empty:
+                            pass
 
         def produce():
             try:
                 for chunk in self._chunks(text):
-                    q.put(np.asarray(chunk, dtype=np.float32).reshape(-1, 1))
+                    if stop.is_set():
+                        break
+                    put(np.asarray(chunk, dtype=np.float32).reshape(-1, 1))
             except Exception as e:          # repassa o erro para a thread principal
                 error.append(e)
             finally:
-                q.put(None)
+                put(None)
 
         threading.Thread(target=produce, daemon=True).start()
-        first = q.get()                     # espera o 1º pedaço para saber a taxa
+
+        def get():
+            while not stop.is_set():
+                try:
+                    return q.get(timeout=0.1)
+                except queue.Empty:
+                    continue
+            return None
+
+        first = get()                       # espera o 1º pedaço para saber a taxa
         if first is not None:
+            piece = max(1, self.sample_rate // 20)      # escreve em pedaços de 50 ms
             with sd.OutputStream(samplerate=self.sample_rate, channels=1,
                                  dtype="float32") as out:
-                out.write(first)
-                while (chunk := q.get()) is not None:
-                    out.write(chunk)
-        if error:
+                chunk = first
+                while chunk is not None:
+                    for i in range(0, len(chunk), piece):
+                        if stop.is_set():
+                            out.abort()
+                            return
+                        sub = chunk[i:i + piece]
+                        self.level = float(np.sqrt(np.mean(sub ** 2)))
+                        out.write(sub)
+                    chunk = get()
+        if error and not stop.is_set():
             raise error[0]
+
+
+def _locked(iterator, stop: threading.Event):
+    """Avança um gerador MLX segurando a trava só durante cada passo."""
+    it = iter(iterator)
+    while not stop.is_set():
+        with MLX_LOCK:
+            item = next(it, _END)
+        if item is _END:
+            return
+        yield item
+
+
+_END = object()
 
 
 if __name__ == "__main__":

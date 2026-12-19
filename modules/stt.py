@@ -3,6 +3,8 @@ import time
 
 import numpy as np
 
+from modules.mlx_lock import MLX_LOCK
+
 # Frases que o Whisper costuma "alucinar" quando recebe silêncio ou ruído.
 HALLUCINATIONS = {
     "legendas pela comunidade amara.org",
@@ -26,14 +28,15 @@ class Transcriber:
         self.transcribe(np.zeros(16000, dtype=np.float32))
 
     def transcribe(self, audio: np.ndarray) -> str:
-        result = self._mlx_whisper.transcribe(
-            audio,
-            path_or_hf_repo=self.model,
-            language=self.language,
-            initial_prompt=self.initial_prompt,
-            condition_on_previous_text=False,
-            verbose=None,
-        )
+        with MLX_LOCK:
+            result = self._mlx_whisper.transcribe(
+                audio,
+                path_or_hf_repo=self.model,
+                language=self.language,
+                initial_prompt=self.initial_prompt,
+                condition_on_previous_text=False,
+                verbose=None,
+            )
         text = result.get("text", "").strip()
         return "" if text.lower() in HALLUCINATIONS else text
 
